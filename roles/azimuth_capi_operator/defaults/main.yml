@@ -1442,7 +1442,7 @@ azimuth_capi_operator_app_templates_inference_chart_repo: https://azimuth-cloud.
 azimuth_capi_operator_app_templates_inference_version_range: "{{ azimuth_capi_operator_app_templates_default_version_range }}"
 # Overrides for the label, logo and description from the inference Helm chart
 azimuth_capi_operator_app_templates_inference_label: Azimuth Inference Platform
-azimuth_capi_operator_app_templates_inference_logo: https://cdn.prod.website-files.com/69eb241da3f923869c226875/6abe9abb28fa564ed98ae7ed_litellm-logo-blue.png
+azimuth_capi_operator_app_templates_inference_logo: "https://cdn.prod.website-files.com/69eb241da3f923869c226875/6abe9abb28fa564ed98ae7ed_litellm-logo-blue.png"
 azimuth_capi_operator_app_templates_inference_description:
 # The app catalogue that Azimuth Inference should be placed in
 azimuth_capi_operator_app_templates_inference_catalogue_name: Preview
