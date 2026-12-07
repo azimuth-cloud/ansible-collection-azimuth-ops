@@ -21,22 +21,31 @@ for configuration options can be found in that project.
 
 ## Developing locally
 
-To run the GitHub Actions linters locally, use:
+From the root of the collection, run the same checks as the [lint workflow](.github/workflows/lint.yml):
 
 ```sh
 docker run --rm \
     -e RUN_LOCAL=true \
     --env-file "super-linter.env" \
     -v "$(pwd)":/tmp/lint \
-    ghcr.io/super-linter/super-linter:v7.3.0
+    ghcr.io/super-linter/super-linter:slim-v8.6.0
 ```
 
 ```sh
 ansible-lint -c .ansible-lint.yml
 ```
 
-### MacOS
+On an Apple silicon Mac, add `--platform linux/amd64` to the `docker run` command if Docker cannot find an image for your architecture.
 
-The super-linter project does not currently build arm64 container images,
-therefore running locally on M-series Mac devices requires an additional
-`--platform linux/amd64` argument to the `docker run` command above.
+### Testing a role on a development instance
+
+Follow the [azimuth-config development guide](https://github.com/azimuth-cloud/azimuth-config/blob/devel/docs/developing/index.md#using-the-dev-environment) to set up your own instance.
+With your development environment active, run this from the root of `azimuth-config` to install your checkout in place of the pinned collection:
+
+```sh
+ansible-galaxy collection install --force ../ansible-collection-azimuth-ops
+```
+
+This assumes the two repositories are in the same parent directory.
+Run the playbook that uses the role you changed, and reinstall the collection after further edits.
+The [integration workflow](.github/workflows/test-azimuth.yml) shows how CI provisions and tests a deployment with the collection from a pull request.
