@@ -197,7 +197,7 @@ generate_tests_kubernetes_test_case_worker_count: 2
 generate_tests_kubernetes_test_case_dashboard_enabled: true
 generate_tests_kubernetes_test_case_monitoring_enabled: true
 
-# Indicateds whether tenant ingress should be enabled and tested
+# Indicates whether tenant ingress should be enabled and tested
 generate_tests_kubernetes_test_case_ingress_enabled: true
 
 # Loki log query defaults for Kubernetes test cases
