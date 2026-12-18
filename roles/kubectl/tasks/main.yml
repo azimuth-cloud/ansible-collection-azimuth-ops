@@ -5,12 +5,21 @@
     state: directory
     mode: "0755"
 
+- name: Symlink kubectl to the k3s binary
+  ansible.builtin.file:
+    src: "{{ kubectl_k3s_binary_path }}"
+    dest: "{{ (kubectl_bin_directory, 'kubectl') | path_join }}"
+    state: link
+    force: true
+  when: kubectl_use_k3s_symlink
+
 - name: Download and install kubectl binary
   ansible.builtin.get_url:
     url: "{{ kubectl_url }}"
     dest: "{{ (kubectl_bin_directory, 'kubectl') | path_join }}"
     mode: "0755"
     force: true
+  when: not kubectl_use_k3s_symlink
 
 - name: Ensure kubectl shell completions are in .bashrc
   ansible.builtin.lineinfile:

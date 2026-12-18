@@ -65,18 +65,11 @@
           ansible.builtin.include_role:
             name: azimuth_cloud.azimuth_ops.k9s
 
-        - name: Get installed Kubernetes version
-          ansible.builtin.command: k3s kubectl version --output json
-          changed_when: false
-          register: k3s_kubectl_version
-
-        - name: Set kubectl version fact
-          ansible.builtin.set_fact:
-            kubectl_version: "{{ (k3s_kubectl_version.stdout | from_json).serverVersion.gitVersion.split('+') | first }}"
-
         - name: Install Kubectl
           ansible.builtin.include_role:
             name: azimuth_cloud.azimuth_ops.kubectl
+          vars:
+            kubectl_use_k3s_symlink: true
 
         - name: Install Helm
           ansible.builtin.include_role:
