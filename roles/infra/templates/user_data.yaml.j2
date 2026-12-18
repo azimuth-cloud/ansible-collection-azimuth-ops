@@ -1,0 +1,7 @@
+#cloud-config
+# Only consumed on first boot: changes are ignored by OpenTofu (lifecycle.ignore_changes)
+# so that existing seed nodes are not recreated. Ansible remains the source of truth.
+package_update: true
+{% if infra_cloud_init_packages %}
+packages: {{ infra_cloud_init_packages | to_json }}
+{% endif %}

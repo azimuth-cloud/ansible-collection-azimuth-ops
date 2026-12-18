@@ -19,6 +19,16 @@
     - name: Configure host and install k3s and k9s
       become: true
       block:
+        - name: Wait for cloud-init to finish
+          ansible.builtin.command: cloud-init status --wait
+          # Only if cloud-init is installed
+          args:
+            removes: /usr/bin/cloud-init
+          changed_when: false
+          # rc 2 means cloud-init finished with recoverable errors
+          failed_when: cloud_init_status.rc not in [0, 2]
+          register: cloud_init_status
+
         - name: Configure system trust store
           ansible.builtin.include_role:
             name: azimuth_cloud.azimuth_ops.system_trust

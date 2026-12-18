@@ -22,6 +22,15 @@
 - name: Setup Node
   hosts: k3s
   tasks:
+    - name: Wait for cloud-init to finish
+      ansible.builtin.command: cloud-init status --wait
+      # Only if cloud-init is installed
+      args:
+        removes: /usr/bin/cloud-init
+      changed_when: false
+      # rc 2 means cloud-init finished with recoverable errors
+      failed_when: cloud_init_status.rc not in [0, 2]
+      register: cloud_init_status
 
     - name: System setup
       become: true
