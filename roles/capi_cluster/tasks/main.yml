@@ -129,6 +129,14 @@
         dest: "{{ capi_cluster_kubeconfig_path }}"
         mode: u=rw,g=,o=
 
+    - name: Install helper script to regenerate the cluster kubeconfig
+      ansible.builtin.template:
+        src: get-mgmt-cluster-kubeconfig.sh.j2
+        dest: "{{ capi_cluster_kubeconfig_script_path }}"
+        mode: "0755"
+      become: true
+      when: capi_cluster_kubeconfig_script_enabled
+
     - name: Including token-based kubeconfig tasks to generate token-based kubeconfig
       when: capi_cluster_service_account_enabled
       environment:
