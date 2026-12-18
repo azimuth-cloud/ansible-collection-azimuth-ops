@@ -44,6 +44,15 @@
   when:
     - not infra_readonly
 
+- name: Template cloud-init user data into project directory
+  ansible.builtin.template:
+    src: user_data.yaml.j2
+    dest: "{{ terraform_project_path }}/user_data.yaml"
+    mode: "0644"
+  when:
+    - not infra_readonly
+    - infra_cloud_init_enabled
+
 - name: Provision infrastructure
   ansible.builtin.include_role:
     name: azimuth_cloud.terraform.infra

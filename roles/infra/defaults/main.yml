@@ -128,6 +128,14 @@ infra_root_volume_type:
 infra_data_volume_size: 100
 # The volume type to use for the data volume
 infra_data_volume_type:
+# Indicates whether cloud-init user data should be supplied to the node
+# It is only used on first boot (changes are ignored so that existing nodes are not recreated)
+# and pre-installs things to speed up the subsequent Ansible configuration
+infra_cloud_init_enabled: true
+# The APT packages to install using cloud-init on first boot (the APT cache is always refreshed)
+infra_cloud_init_packages:
+  - jq
+  - yq
 # The Ansible groups to place the provisioned node into
 infra_ansible_groups: []
 # We support Ubuntu images only, and the default cloud user is 'ubuntu'
