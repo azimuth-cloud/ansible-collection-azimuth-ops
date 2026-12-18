@@ -1,9 +1,9 @@
 ---
 
-# If true, kubectl is a symlink to the k3s binary instead of being downloaded
+# If true, kubectl is a wrapper around the k3s binary instead of being downloaded
 # k3s embeds kubectl at the same version as the cluster, so kubectl_version is not required
-kubectl_use_k3s_symlink: false
-# The path to the k3s binary, used when kubectl_use_k3s_symlink is true
+kubectl_use_k3s: false
+# The path to the k3s binary, used when kubectl_use_k3s is true
 kubectl_k3s_binary_path: /usr/bin/k3s
 
 # The kubectl version to download
