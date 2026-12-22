@@ -13,5 +13,7 @@ kustomize_archive_name: kustomize_{{ kustomize_version }}_{{ kustomize_os }}_{{ 
 # The URL of the kustomize archive to download
 kustomize_archive_url: "{{ kustomize_repo }}/releases/download/kustomize%2F{{ kustomize_version }}/{{ kustomize_archive_name }}"
 
+# The directory into which the kustomize archive should be unpacked
+kustomize_unpack_directory: "/opt/kustomize/{{ kustomize_version }}"
 # The directory into which the kustomize binary should be placed
 kustomize_bin_directory: /usr/local/bin

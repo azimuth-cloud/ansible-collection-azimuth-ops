@@ -10,6 +10,8 @@
     remote_src: true
     src: "{{ flux_cli_archive_url }}"
     dest: "{{ flux_cli_unpack_directory }}"
+    # The unpack directory is versioned, so skip the download if already unpacked
+    creates: "{{ (flux_cli_unpack_directory, 'flux') | path_join }}"
 
 - name: Ensure Flux CLI binary directory exists
   ansible.builtin.file:
