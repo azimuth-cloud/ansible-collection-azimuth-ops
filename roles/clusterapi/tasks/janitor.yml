@@ -1,0 +1,225 @@
+---
+- name: Initialise Janitor installation facts
+  ansible.builtin.set_fact:
+    clusterapi_janitor_openstack_legacy_deployments: []
+    clusterapi_janitor_openstack_install_values: "{{ clusterapi_janitor_openstack_release_values }}"
+
+- name: Read the target Janitor chart
+  ansible.builtin.command:
+    argv:
+      - helm
+      - show
+      - chart
+      - "{{ clusterapi_janitor_openstack_chart_ref }}"
+      - --version
+      - "{{ clusterapi_janitor_openstack_chart_version }}"
+  register: clusterapi_janitor_openstack_chart
+  changed_when: false
+  check_mode: false
+
+- name: Identify the Go chart
+  ansible.builtin.set_fact:
+    clusterapi_janitor_openstack_go_chart: >-
+      {{ 'https://github.com/azimuth-cloud/capi-janitor-openstack-go'
+         in (clusterapi_janitor_openstack_chart.stdout | from_yaml).get('sources', []) }}
+
+- name: Prepare the Go Janitor release
+  when: clusterapi_janitor_openstack_go_chart
+  block:
+    - name: Read Deployments belonging to the Janitor release
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - get
+          - deployments
+          - --namespace={{ clusterapi_janitor_openstack_release_namespace }}
+          - --selector=app.kubernetes.io/instance={{ clusterapi_janitor_openstack_release_name }}
+          - --output=json
+      register: clusterapi_janitor_openstack_deployments
+      changed_when: false
+      check_mode: false
+
+    - name: Check the image of the installed Janitor
+      ansible.builtin.assert:
+        that:
+          - >-
+            item.spec.template.spec.containers | map(attribute='image') |
+            select('search', '(^|/)(cluster-api-janitor-openstack|capi-janitor-openstack-go)(:|@|$)') | list | length > 0
+        fail_msg: >-
+          Cannot identify the Janitor image in Deployment {{ item.metadata.name }}.
+          Check which controller is running before switching to Go.
+      loop: "{{ (clusterapi_janitor_openstack_deployments.stdout | from_json)['items'] }}"
+      loop_control:
+        label: "{{ item.metadata.name }}"
+
+    - name: Identify the legacy Python Janitor Deployments
+      ansible.builtin.set_fact:
+        clusterapi_janitor_openstack_legacy_deployments: >-
+          {{ clusterapi_janitor_openstack_legacy_deployments + [item] }}
+      loop: "{{ (clusterapi_janitor_openstack_deployments.stdout | from_json)['items'] }}"
+      loop_control:
+        label: "{{ item.metadata.namespace }}/{{ item.metadata.name }}"
+      when:
+        - >-
+          item.spec.template.spec.containers | map(attribute='image') |
+          select('search', '(^|/)cluster-api-janitor-openstack(:|@|$)') | list | length > 0
+
+    - name: Read the release's user values
+      kubernetes.core.helm_info:
+        release_name: "{{ clusterapi_janitor_openstack_release_name }}"
+        release_namespace: "{{ clusterapi_janitor_openstack_release_namespace }}"
+        get_all_values: false
+      register: clusterapi_janitor_openstack_previous_release
+      no_log: true
+
+    - name: Check that the installed Janitor release values are available
+      ansible.builtin.assert:
+        that:
+          - clusterapi_janitor_openstack_previous_release.status.release_values is defined
+          - >-
+            clusterapi_janitor_openstack_previous_release.status.release_values is none
+            or clusterapi_janitor_openstack_previous_release.status.release_values is mapping
+        fail_msg: Cannot read the installed Janitor release values. Check its Helm status before continuing.
+      when: (clusterapi_janitor_openstack_deployments.stdout | from_json)['items'] | length > 0
+
+    - name: Use the existing volume policy unless inventory overrides it
+      ansible.builtin.set_fact:
+        clusterapi_janitor_openstack_install_values: >-
+          {{ {'defaultVolumesPolicy': clusterapi_janitor_openstack_previous_release.status.release_values.defaultVolumesPolicy}
+             | combine(clusterapi_janitor_openstack_release_values) }}
+      when:
+        - clusterapi_janitor_openstack_legacy_deployments | length == 0
+        - clusterapi_janitor_openstack_previous_release.status.release_values.defaultVolumesPolicy is defined
+      no_log: true
+
+    - name: Check for other Python Janitor Pods
+      ansible.builtin.include_tasks: janitor-check-pods.yml
+      vars:
+        clusterapi_janitor_openstack_allow_legacy_pods: "{{ clusterapi_janitor_openstack_legacy_deployments | length > 0 }}"
+
+    - name: Prepare the existing Python release for Go
+      when: clusterapi_janitor_openstack_legacy_deployments | length > 0
+      block:
+        - name: Check for active cluster deletions before stopping Python
+          ansible.builtin.include_tasks: janitor-check-deletions.yml
+
+        - name: Require reviewed Go image overrides for the first handover
+          ansible.builtin.assert:
+            that:
+              - >-
+                clusterapi_janitor_openstack_release_values.get('image', {}).get('repository',
+                'quay.io/azimuth/capi-janitor-openstack-go') is search('(^|/)capi-janitor-openstack-go$')
+              - >-
+                clusterapi_janitor_openstack_release_values.get('image', {}).get('tag', '') in
+                ['', 'v' ~ clusterapi_janitor_openstack_chart_version]
+            fail_msg: >-
+              Review clusterapi_janitor_openstack_release_values.image before the
+              Python to Go handover. Remove the old image repository and tag so the
+              Go chart selects its release image, or use the matching Go release image.
+
+        - name: Import the Python release values without its image overrides
+          ansible.builtin.set_fact:
+            clusterapi_janitor_openstack_install_values: >-
+              {{ previous_values | combine({'image': previous_image}) | combine(clusterapi_janitor_openstack_release_values, recursive=True) }}
+          vars:
+            previous_values: "{{ clusterapi_janitor_openstack_previous_release.status.release_values | default({}, true) }}"
+            previous_image: >-
+              {{ previous_values.get('image', {}) | dict2items | rejectattr('key', 'in', ['repository', 'tag']) | items2dict }}
+          no_log: true
+
+        - name: Stop Python before changing the Helm release
+          block:
+            - name: Stop the legacy Python Janitor Deployments
+              ansible.builtin.command:
+                argv:
+                  - kubectl
+                  - scale
+                  - deployment/{{ item.metadata.name }}
+                  - --namespace={{ clusterapi_janitor_openstack_release_namespace }}
+                  - --replicas=0
+              loop: "{{ clusterapi_janitor_openstack_legacy_deployments }}"
+              loop_control:
+                label: "{{ item.metadata.name }}"
+              changed_when: item.spec.replicas | default(1) != 0
+              when: not ansible_check_mode
+
+            - name: Read the old Janitor Pods after stopping Python
+              ansible.builtin.command:
+                argv:
+                  - kubectl
+                  - get
+                  - pods
+                  - --namespace={{ clusterapi_janitor_openstack_release_namespace }}
+                  - --selector=app.kubernetes.io/instance={{ clusterapi_janitor_openstack_release_name }}
+                  - --output=json
+              register: clusterapi_janitor_openstack_old_pods
+              changed_when: false
+              when: not ansible_check_mode
+
+            - name: Wait for the old Janitor Pods to terminate
+              ansible.builtin.command:
+                argv:
+                  - kubectl
+                  - wait
+                  - --for=delete
+                  - pods
+                  - --namespace={{ clusterapi_janitor_openstack_release_namespace }}
+                  - --selector=app.kubernetes.io/instance={{ clusterapi_janitor_openstack_release_name }}
+                  - --timeout={{ clusterapi_janitor_openstack_wait_timeout }}
+              changed_when: false
+              when:
+                - not ansible_check_mode
+                - (clusterapi_janitor_openstack_old_pods.stdout | from_json)['items'] | length > 0
+
+            - name: Check for cluster deletions again before starting Go
+              ansible.builtin.include_tasks: janitor-check-deletions.yml
+          rescue:
+            # No Helm upgrade has been attempted in this block.
+            - name: Check for other Janitors before restoring Python
+              ansible.builtin.include_tasks: janitor-check-pods.yml
+              vars:
+                clusterapi_janitor_openstack_allow_legacy_pods: true
+                clusterapi_janitor_openstack_require_no_go: true
+
+            - name: Restore the Python replicas
+              ansible.builtin.command:
+                argv:
+                  - kubectl
+                  - scale
+                  - deployment/{{ item.metadata.name }}
+                  - --namespace={{ clusterapi_janitor_openstack_release_namespace }}
+                  - --current-replicas=0
+                  - --replicas={{ item.spec.replicas | default(1) }}
+              loop: "{{ clusterapi_janitor_openstack_legacy_deployments }}"
+              loop_control:
+                label: "{{ item.metadata.name }}"
+              when:
+                - not ansible_check_mode
+                - item.spec.replicas | default(1) | int > 0
+              changed_when: true
+
+            - name: Report the interrupted handover
+              ansible.builtin.fail:
+                msg: >-
+                  The handover stopped at '{{ ansible_failed_task.name }}', before the Go Helm upgrade.
+                  Check the Python Deployment and any cluster deletions before retrying.
+
+        - name: Check for Python Pods before starting Go
+          ansible.builtin.include_tasks: janitor-check-pods.yml
+          vars:
+            clusterapi_janitor_openstack_allow_legacy_pods: false
+          when: not ansible_check_mode
+
+- name: Install Cluster API janitor
+  kubernetes.core.helm:
+    chart_ref: "{{ clusterapi_janitor_openstack_chart_ref }}"
+    chart_version: "{{ clusterapi_janitor_openstack_chart_version }}"
+    release_namespace: "{{ clusterapi_janitor_openstack_release_namespace }}"
+    release_name: "{{ clusterapi_janitor_openstack_release_name }}"
+    release_values: "{{ clusterapi_janitor_openstack_install_values }}"
+    reset_values: true
+    # An automatic rollback could restart Python after Go has begun cleanup.
+    atomic: "{{ not clusterapi_janitor_openstack_go_chart }}"
+    create_namespace: true
+    wait: true
+    wait_timeout: "{{ clusterapi_janitor_openstack_wait_timeout }}"

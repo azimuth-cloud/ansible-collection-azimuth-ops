@@ -1,0 +1,22 @@
+---
+- name: Read OpenStackClusters before the Janitor handover
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - get
+      - openstackclusters.infrastructure.cluster.x-k8s.io
+      - --all-namespaces
+      - --output=json
+  register: clusterapi_janitor_openstack_handover_clusters
+  changed_when: false
+  check_mode: false
+
+- name: Refuse to change Janitor implementation during cluster deletion
+  ansible.builtin.assert:
+    that:
+      - >-
+        clusterapi_janitor_openstack_handover_clusters.stdout | from_json |
+        json_query('items[?metadata.deletionTimestamp]') | length == 0
+    fail_msg: >-
+      An OpenStackCluster is being deleted. Check the Python Deployment before retrying the handover.
+      See "Python to Go Janitor upgrade" in the collection README if Python is stopped.
