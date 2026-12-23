@@ -1,10 +1,10 @@
 ---
 # The chart to use
 azimuth_capi_operator_chart_ref: "oci://quay.io/azimuth/azimuth-capi-operator-charts/azimuth-capi-operator"
-azimuth_capi_operator_chart_version: 0.26.1
+azimuth_capi_operator_chart_version: 0.27.1
 
 # By default, pin versions to azimuth-charts version associated with current Azimuth release
-azimuth_capi_operator_azimuth_charts_version: 0.16.0
+azimuth_capi_operator_azimuth_charts_version: 0.17.0
 azimuth_capi_operator_app_templates_default_version_range: "<={{ azimuth_capi_operator_azimuth_charts_version }}"
 
 azimuth_capi_operator_patch_cves_chart_namespace: "kube-system"
@@ -1442,7 +1442,7 @@ azimuth_capi_operator_app_templates_inference_chart_repo: https://azimuth-cloud.
 azimuth_capi_operator_app_templates_inference_version_range: "{{ azimuth_capi_operator_app_templates_default_version_range }}"
 # Overrides for the label, logo and description from the inference Helm chart
 azimuth_capi_operator_app_templates_inference_label: Azimuth Inference Platform
-azimuth_capi_operator_app_templates_inference_logo:
+azimuth_capi_operator_app_templates_inference_logo: "https://cdn.prod.website-files.com/69eb241da3f923869c226875/6abe9abb28fa564ed98ae7ed_litellm-logo-blue.png"
 azimuth_capi_operator_app_templates_inference_description:
 # The app catalogue that Azimuth Inference should be placed in
 azimuth_capi_operator_app_templates_inference_catalogue_name: Preview

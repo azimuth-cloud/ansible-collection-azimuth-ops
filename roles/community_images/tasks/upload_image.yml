@@ -178,9 +178,9 @@
         creates: "{{ community_images_image_convert_path }}"
       when: community_images_image_spec.source_disk_format != community_images_disk_format
 
-    # openstack.cloud.image is currently broken due to JSON processing code
-    # https://storyboard.openstack.org/#!/story/2008740
-    # Instead, we use the OpenStack CLI directly
+    # The OpenStack CLI is used throughout this role (rather than openstack.cloud modules)
+    # to avoid a dependency on the openstack.cloud collection / openstacksdk.
+    # (Historical: story 2008740, fixed in openstack.cloud >= 2.0.0.)
     - name: "Upload image - {{ community_images_image_spec.name }}"
       ansible.builtin.command: >-
         {{ community_images_openstack_cli_path }} image create
@@ -192,6 +192,29 @@
       register: community_images_create_image_cmd
       changed_when: true
 
+    - name: "Set image ID fact - {{ community_images_image_spec.name }}"
+      ansible.builtin.set_fact:
+        community_images_image_id: "{{ community_images_create_image_cmd.stdout | from_json | json_query('id') }}"
+        community_images_image_current_visibility: "{{ community_images_create_image_cmd.stdout | from_json | json_query('visibility') }}"
+
+    # Retry until the image is active, stopping early on a CLI error or a terminal status
+    - name: "Wait for image to become active - {{ community_images_image_spec.name }}"
+      ansible.builtin.command: >-
+        {{ community_images_openstack_cli_path }} image show
+          -f json
+          -c status
+          {{ community_images_image_id }}
+      register: community_images_image_status_cmd
+      changed_when: false
+      until: >-
+        community_images_image_status_cmd.rc != 0 or
+        (community_images_image_status_cmd.stdout | from_json).status in ["active", "killed", "deleted", "deactivated"]
+      failed_when: >-
+        community_images_image_status_cmd.rc != 0 or
+        (community_images_image_status_cmd.stdout | from_json).status != "active"
+      retries: "{{ community_images_wait_active_retries }}"
+      delay: "{{ community_images_wait_active_delay }}"
+
     - name: "Clean up files - {{ community_images_image_spec.name }}"
       ansible.builtin.file:
         path: "{{ path }}"
@@ -202,11 +225,6 @@
         - "{{ community_images_image_convert_path }}"
       loop_control:
         loop_var: path
-
-    - name: "Set image ID fact - {{ community_images_image_spec.name }}"
-      ansible.builtin.set_fact:
-        community_images_image_id: "{{ community_images_create_image_cmd.stdout | from_json | json_query('id') }}"
-        community_images_image_current_visibility: "{{ community_images_create_image_cmd.stdout | from_json | json_query('visibility') }}"
 
 - name: "Set image visibility fact - {{ community_images_image_spec.name }}"
   ansible.builtin.set_fact:
