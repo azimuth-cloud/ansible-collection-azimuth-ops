@@ -21,6 +21,13 @@
 # Configure the k3s cluster and add tools
 - name: Setup Node
   hosts: k3s
+  handlers:
+    - name: Reboot host
+      become: true
+      ansible.builtin.reboot:
+        msg: "Reboot initiated by Ansible after package upgrades"
+        reboot_timeout: 900
+
   tasks:
 
     - name: System setup
@@ -32,6 +39,18 @@
             update_cache: true
             upgrade: true
 
+        # Ubuntu creates this file when an upgraded package needs a reboot
+        # Rebooting is skipped on a local connection, as it would kill the run
+        - name: Check whether a reboot is required
+          ansible.builtin.stat:
+            path: /var/run/reboot-required
+          register: reboot_required_file
+          changed_when: reboot_required_file.stat.exists
+          notify: Reboot host
+          when:
+            - reboot_if_required | default(true)
+            - ansible_connection | default('ssh') != 'local'
+
         - name: Configure system trust store
           ansible.builtin.include_role:
             name: azimuth_cloud.azimuth_ops.system_trust
@@ -39,6 +58,9 @@
         - name: Set sysctls
           ansible.builtin.include_role:
             name: azimuth_cloud.azimuth_ops.sysctl_inotify
+
+    - name: Reboot now if required, before installing k3s
+      ansible.builtin.meta: flush_handlers
 
     - name: Install k3s
       when: install_k3s
