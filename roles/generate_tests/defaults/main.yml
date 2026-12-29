@@ -197,6 +197,9 @@ generate_tests_kubernetes_test_case_worker_count: 2
 generate_tests_kubernetes_test_case_dashboard_enabled: true
 generate_tests_kubernetes_test_case_monitoring_enabled: true
 
+# Indicates whether tenant ingress should be enabled and tested
+generate_tests_kubernetes_test_case_ingress_enabled: true
+
 # Loki log query defaults for Kubernetes test cases
 generate_tests_kubernetes_test_case_loki_query: '{job=~".+"}'
 generate_tests_kubernetes_test_case_loki_limit: 999
@@ -251,6 +254,7 @@ generate_tests_kubernetes_test_cases_default: >-
       "worker_count": {{ generate_tests_kubernetes_test_case_worker_count }},
       "dashboard_enabled": {{ generate_tests_kubernetes_test_case_dashboard_enabled }},
       "monitoring_enabled": {{ generate_tests_kubernetes_test_case_monitoring_enabled }},
+      "ingress_enabled": "{{ generate_tests_kubernetes_test_case_ingress_enabled }}",
       "loki_query": {{ generate_tests_kubernetes_test_case_loki_query | to_json }},
       "loki_limit": {{ generate_tests_kubernetes_test_case_loki_limit }},
       "loki_namespace": "{{ generate_tests_kubernetes_test_case_loki_namespace }}",
@@ -262,6 +266,7 @@ generate_tests_kubernetes_test_cases_default: >-
     {% endfor %}
   ]
 generate_tests_kubernetes_test_cases_extra: []
+
 generate_tests_kubernetes_test_cases: >-
   {{- generate_tests_kubernetes_test_cases_default + generate_tests_kubernetes_test_cases_extra }}
 
