@@ -5,12 +5,22 @@
     state: directory
     mode: "0755"
 
+# A wrapper rather than a symlink, as k3s kubectl does not use ~/.kube/config by default
+# If kubectl was previously a symlink to k3s, the symlink is replaced, not followed
+- name: Install kubectl wrapper for the k3s binary
+  ansible.builtin.template:
+    src: kubectl-k3s.sh.j2
+    dest: "{{ (kubectl_bin_directory, 'kubectl') | path_join }}"
+    mode: "0755"
+  when: kubectl_use_k3s
+
 - name: Download and install kubectl binary
   ansible.builtin.get_url:
     url: "{{ kubectl_url }}"
     dest: "{{ (kubectl_bin_directory, 'kubectl') | path_join }}"
     mode: "0755"
     force: true
+  when: not kubectl_use_k3s
 
 - name: Ensure kubectl shell completions are in .bashrc
   ansible.builtin.lineinfile:

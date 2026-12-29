@@ -1,0 +1,11 @@
+#!/bin/sh
+# Run the kubectl embedded in k3s, which is at the same version as the cluster.
+# Managed by Ansible (azimuth_cloud.azimuth_ops.kubectl): local changes will be overwritten.
+#
+# Unlike upstream kubectl, k3s kubectl ignores ~/.kube/config when KUBECONFIG is not set
+# and uses /etc/rancher/k3s/k3s.yaml instead, which is only readable by root.
+# Restore the upstream default so that non-root users can use their own kubeconfig.
+if [ -z "${KUBECONFIG:-}" ] && [ -f "${HOME}/.kube/config" ]; then
+  export KUBECONFIG="${HOME}/.kube/config"
+fi
+exec {{ kubectl_k3s_binary_path }} kubectl "$@"

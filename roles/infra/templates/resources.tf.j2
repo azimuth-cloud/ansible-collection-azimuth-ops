@@ -127,6 +127,16 @@ resource "openstack_compute_instance_v2" "node" {
   network {
     port = openstack_networking_port_v2.port_internal.id
   }
+{% if infra_cloud_init_enabled %}
+
+  # cloud-init is only used on first boot: changing user_data forces a new instance,
+  # so changes are ignored to avoid recreating existing seed nodes
+  user_data = file("${path.module}/user_data.yaml")
+
+  lifecycle {
+    ignore_changes = [user_data]
+  }
+{% endif %}
 }
 
 resource "openstack_blockstorage_volume_v3" "data_volume" {
