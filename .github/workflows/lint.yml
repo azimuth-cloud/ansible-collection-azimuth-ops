@@ -22,8 +22,34 @@ jobs:
           submodules: true
           persist-credentials: false
 
+      - name: Set up Python for ansible-lint
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.14"
+
+      - name: Install lint dependencies
+        env:
+          ANSIBLE_COLLECTIONS_PATH: ${{ runner.temp }}/lint-collections
+          AZIMUTH_CONFIG_REVISION: 2669fcc26b7071ed1a01466973af59de1b33593f
+        run: |
+          python -m pip install 'ansible-lint==26.10.1'
+          curl --fail --silent --show-error --location \
+            "https://raw.githubusercontent.com/azimuth-cloud/azimuth-config/$AZIMUTH_CONFIG_REVISION/bin/install-collections" \
+            --output "$RUNNER_TEMP/install-collections"
+
+          # Use the dependencies declared by the checkout under test.
+          cat > "$RUNNER_TEMP/lint-requirements.yml" <<EOF
+          collections:
+            - name: "file://$GITHUB_WORKSPACE"
+              type: git
+              version: "$GITHUB_SHA"
+          EOF
+          python "$RUNNER_TEMP/install-collections" "$RUNNER_TEMP/lint-requirements.yml"
+
       - name: Run ansible-lint
-        uses: ansible/ansible-lint@9bce2bfb8f4a984e6b13767bc0d6bf0a49492164 # v26.10.1
+        env:
+          ANSIBLE_COLLECTIONS_PATH: ${{ runner.temp }}/lint-collections
+        run: ansible-lint --offline
 
       - name: Load super-linter configuration
         # Use grep inverse matching to exclude eventual comments in the .env file
