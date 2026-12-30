@@ -24,18 +24,24 @@ jobs:
           - key: ansible.posix
             path: galaxy.yml
             repository: ansible-collections/ansible.posix
-            version_jsonpath: dependencies['ansible.posix']
+            version_jsonpath: dependencies['git+https://github.com/ansible-collections/ansible.posix.git']
 
           - key: community.general
             path: galaxy.yml
             repository: ansible-collections/community.general
-            version_jsonpath: dependencies['community.general']
+            version_jsonpath: dependencies['git+https://github.com/ansible-collections/community.general.git']
+
+          - key: community.library_inventory_filtering
+            path: ./galaxy.yml
+            repository: ansible-collections/community.library_inventory_filtering
+            prereleases: "yes"
+            version_jsonpath: dependencies['git+https://github.com/ansible-collections/community.library_inventory_filtering.git']
 
           - key: kubernetes.core
             path: galaxy.yml
             repository: ansible-collections/kubernetes.core
             tags: "yes"
-            version_jsonpath: dependencies['kubernetes.core']
+            version_jsonpath: dependencies['git+https://github.com/ansible-collections/kubernetes.core.git']
 
           - key: ansible-collection-terraform
             path: ./galaxy.yml
