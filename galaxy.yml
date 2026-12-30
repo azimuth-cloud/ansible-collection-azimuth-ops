@@ -15,7 +15,8 @@ tags:
   - cloud
 
 dependencies:
-  ansible.posix: "2.2.2"
-  community.general: "13.3.0"
-  kubernetes.core: "6.5.0"
+  "git+https://github.com/ansible-collections/ansible.posix.git": "2.2.2"
+  "git+https://github.com/ansible-collections/community.general.git": "13.3.0"
+  "git+https://github.com/ansible-collections/community.library_inventory_filtering.git": "1.1.5"
+  "git+https://github.com/ansible-collections/kubernetes.core.git": "6.5.0"
   "git+https://github.com/azimuth-cloud/ansible-collection-terraform.git": "0.8.1"
