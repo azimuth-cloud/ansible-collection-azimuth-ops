@@ -1,0 +1,36 @@
+---
+- name: Read active Pods in the management cluster
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - get
+      - pods
+      - --all-namespaces
+      - --field-selector=status.phase!=Succeeded,status.phase!=Failed
+      - --output=json
+  register: clusterapi_janitor_openstack_remaining_pods
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Check for other Janitor controllers
+  ansible.builtin.assert:
+    that:
+      - >-
+        (clusterapi_janitor_openstack_allow_legacy_pods
+         and item.namespace == clusterapi_janitor_openstack_release_namespace
+         and item.instance == clusterapi_janitor_openstack_release_name)
+        or item.images | select('search', '(^|/)cluster-api-janitor-openstack(:|@|$)') | list | length == 0
+      - >-
+        not clusterapi_janitor_openstack_require_no_go | default(false)
+        or item.images | select('search', '(^|/)capi-janitor-openstack-go(:|@|$)') | list | length == 0
+    fail_msg: >-
+      Janitor Pod {{ item.namespace }}/{{ item.name }} is still present.
+      Check which controller owns it before retrying.
+  vars:
+    pod_fields: >-
+      items[].{namespace: metadata.namespace, name: metadata.name,
+      instance: metadata.labels."app.kubernetes.io/instance", images: spec.containers[].image}
+  loop: "{{ clusterapi_janitor_openstack_remaining_pods.stdout | from_json | json_query(pod_fields) }}"
+  loop_control:
+    label: "{{ item.namespace }}/{{ item.name }}"
