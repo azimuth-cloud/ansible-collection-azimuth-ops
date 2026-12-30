@@ -22,8 +22,15 @@ jobs:
           submodules: true
           persist-credentials: false
 
+      # Install ansible collections from galaxy.yml and Git so
+      # ansible-lint can run with --offline and never contact Ansible Galaxy.
+      - name: Install collection dependencies from git
+        run: ansible-galaxy collection install --offline .
+
       - name: Run ansible-lint
         uses: ansible/ansible-lint@9bce2bfb8f4a984e6b13767bc0d6bf0a49492164 # v26.10.1
+        with:
+          args: --offline
 
       - name: Load super-linter configuration
         # Use grep inverse matching to exclude eventual comments in the .env file
