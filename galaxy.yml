@@ -19,4 +19,4 @@ dependencies:
   "git+https://github.com/ansible-collections/community.general.git": "14.1.0"
   "git+https://github.com/ansible-collections/community.library_inventory_filtering.git": "1.1.5"
   "git+https://github.com/ansible-collections/kubernetes.core.git": "6.6.0"
-  "git+https://github.com/azimuth-cloud/ansible-collection-terraform.git": "0.8.1"
+  "git+https://github.com/azimuth-cloud/ansible-collection-terraform.git": "0.8.2"
